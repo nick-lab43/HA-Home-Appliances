@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ha-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ha_home_appliances
+      POSTGRES_USER: ha_user
+      POSTGRES_PASSWORD: ha_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - ha_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ha_user -d ha_home_appliances"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ha_postgres_data:
