@@ -59,6 +59,21 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public OrderResponse cancelOrder(String reference) {
+        CustomerOrder order = orders.findByReferenceForUpdate(reference)
+                .orElseThrow(() -> new OrderNotFoundException(reference));
+        order.cancel();
+
+        for (OrderItem item : order.getItems()) {
+            Product product = products.findByIdForUpdate(item.getProductId())
+                    .orElseThrow(() -> new InvalidOrderException(
+                            "Cannot restore stock because product " + item.getProductId() + " no longer exists."));
+            product.restoreStock(item.getQuantity());
+        }
+        return toResponse(order);
+    }
+
     private OrderResponse toResponse(CustomerOrder order) {
         return new OrderResponse(order.getOrderReference(), order.getStatus(),
                 order.getTotal(), order.getCreatedAt(),
