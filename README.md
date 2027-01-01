@@ -4,39 +4,42 @@ HA is a demonstration ecommerce storefront for home appliances, built with React
 
 ## Repository structure
 
-- `src/` — React customer storefront.
+- `src/` — React customer storefront and administrator portal.
 - `backend/` — Spring Boot REST API, PostgreSQL setup and Flyway database migrations.
 - `.github/workflows/` — automated frontend and backend build checks.
 
-## Frontend
+## Customer storefront
 
-The current React storefront includes:
 - Product catalogue with category filtering and search.
 - Visible per-product stock quantities.
 - Cart quantity controls and stock limits.
 - Simulated checkout with order reference and confirmation.
 - Browser localStorage persistence for the demonstration cart.
 
+## Administrator portal
+
+Open `/admin` to access the administrator sign-in and dashboard. The dashboard shows order counts, placed order value, low-stock count and recent orders. Administrators can cancel placed orders; stock is restored transactionally.
+
+Administrator credentials are supplied to the backend using `ADMIN_USERNAME` and `ADMIN_PASSWORD`. They are not stored in source control. The MVP currently uses one environment-configured administrator account and HTTP Basic authentication. Use HTTPS in production.
+
 ## Backend
 
-The Spring Boot API currently provides:
-- PostgreSQL connection configuration.
-- Flyway-managed product catalogue schema and eight seed products.
+- PostgreSQL with Flyway-managed schema and eight seed products.
 - Product listing, category filtering, product detail and category endpoints.
-- Order creation with server-calculated prices and totals.
-- Transactional stock deduction with row-level product locks.
-- Persistent order and order-item records.
-- CORS configuration for the local Vite frontend.
+- Server-priced checkout with row-level stock locks.
+- Persistent order and item snapshots.
+- Transactional order cancellation and stock restoration.
+- Protected administrator identity, dashboard and order-list endpoints.
 
-See [backend/README.md](backend/README.md) for setup and API details.
+See [backend/README.md](backend/README.md) for configuration and API details.
 
-## Important implementation boundary
+## Implementation boundaries
 
-The storefront now loads its product catalogue from `GET /api/products` through `src/api/products.js`. Set `VITE_API_BASE_URL` to the deployed backend origin when building the frontend; the default is `http://localhost:8080` for development. The cart remains in browser localStorage. Checkout now posts to `POST /api/orders`; the backend calculates prices, validates stock, locks product rows, deducts inventory and persists the order and item snapshots in one database transaction. Payment options remain simulations; no payment provider is connected. Order cancellation/restocking, admin order views and admin authentication are not implemented yet.
+The storefront loads products from `GET /api/products`. Checkout posts to `POST /api/orders`; the backend calculates prices, validates stock, locks product rows, deducts inventory and persists the order and item snapshots in one database transaction. Payment options remain simulations; no payment provider is connected. Administrator product creation/editing and multi-user administrator management are not implemented.
 
 ## Technology
 
 - React 18, Vite 6, Tailwind CSS
-- Java 21, Spring Boot 3.5
+- Java 21, Spring Boot 3.5, Spring Security
 - PostgreSQL 16, Spring Data JPA, Flyway
 - South African rand (ZAR)
