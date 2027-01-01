@@ -16,4 +16,9 @@ public class OrderController {
     public OrderResponse placeOrder(@Valid @RequestBody OrderRequest request) {
         return orders.placeOrder(request);
     }
+
+    @PostMapping("/{reference}/cancel")
+    public OrderResponse cancelOrder(@PathVariable String reference) {
+        return orders.cancelOrder(reference);
+    }
 }
