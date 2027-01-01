@@ -46,4 +46,11 @@ public class Product {
     public Boolean getActive() { return active; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
+
+    public void decreaseStock(int quantity) {
+        if (quantity < 1 || stock < quantity) {
+            throw new IllegalArgumentException("Invalid stock deduction.");
+        }
+        stock -= quantity;
+    }
 }
