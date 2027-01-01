@@ -51,6 +51,14 @@ public class CustomerOrder {
         item.setOrder(this);
     }
 
+    public void cancel() {
+        if (!"PLACED".equals(status)) {
+            throw new InvalidOrderException("Only placed orders can be cancelled.");
+        }
+        status = "CANCELLED";
+    }
+
+    public Long getId() { return id; }
     public String getOrderReference() { return orderReference; }
     public String getStatus() { return status; }
     public BigDecimal getTotal() { return total; }
