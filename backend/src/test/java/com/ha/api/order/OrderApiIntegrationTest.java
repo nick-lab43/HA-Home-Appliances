@@ -1,0 +1,77 @@
+package com.ha.api.order;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class OrderApiIntegrationTest {
+    @Autowired TestRestTemplate http;
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void resetDatabase() {
+        jdbc.update("DELETE FROM customer_orders");
+        jdbc.update("UPDATE products SET stock = 8 WHERE id = 1");
+    }
+
+    private Map<String, Object> request(int quantity) {
+        return Map.of(
+                "customerName", "Test Customer",
+                "customerEmail", "test@example.com",
+                "customerPhone", "+27123456789",
+                "deliveryAddress", "1 Test Street, Durban",
+                "paymentMethod", "Cash on delivery (simulation)",
+                "items", List.of(Map.of("productId", 1, "quantity", quantity))
+        );
+    }
+
+    @Test
+    void placesOrderAndDeductsStockInDatabase() {
+        ResponseEntity<Map> response = http.postForEntity("/api/orders", request(2), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody().get("orderReference").toString()).startsWith("HA-");
+        assertThat(response.getBody().get("total")).isEqualTo(15998.00);
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_items", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsOrderWhenStockIsInsufficientWithoutChangingStock() {
+        ResponseEntity<Map> response = http.postForEntity("/api/orders", request(9), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().get("status")).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class)).isZero();
+    }
+
+    @Test
+    void rejectsDuplicateProductLines() {
+        Map<String, Object> body = Map.of(
+                "customerName", "Test Customer",
+                "customerEmail", "test@example.com",
+                "customerPhone", "+27123456789",
+                "deliveryAddress", "1 Test Street, Durban",
+                "paymentMethod", "Cash on delivery (simulation)",
+                "items", List.of(Map.of("productId", 1, "quantity", 1),
+                        Map.of("productId", 1, "quantity", 1))
+        );
+        ResponseEntity<Map> response = http.postForEntity("/api/orders", body, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(8);
+    }
+}
