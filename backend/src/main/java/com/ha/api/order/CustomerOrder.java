@@ -60,6 +60,11 @@ public class CustomerOrder {
 
     public Long getId() { return id; }
     public String getOrderReference() { return orderReference; }
+    public String getCustomerName() { return customerName; }
+    public String getCustomerEmail() { return customerEmail; }
+    public String getCustomerPhone() { return customerPhone; }
+    public String getDeliveryAddress() { return deliveryAddress; }
+    public String getPaymentMethod() { return paymentMethod; }
     public String getStatus() { return status; }
     public BigDecimal getTotal() { return total; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
