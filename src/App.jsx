@@ -8,7 +8,7 @@ const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(k
 
 export default function App() {
  const [products,setProducts]=useState([]),[cart,setCart]=useState(()=>read('ha-cart',[]))
- const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState('')
+ const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[checkoutError,setCheckoutError]=useState(''),[submitting,setSubmitting]=useState(false)
  const [category,setCategory]=useState('All products'),[query,setQuery]=useState(''),[cartOpen,setCartOpen]=useState(false),[checkoutOpen,setCheckoutOpen]=useState(false),[confirmation,setConfirmation]=useState(null),[mobileMenu,setMobileMenu]=useState(false)
  const [form,setForm]=useState({name:'',email:'',phone:'',address:'',payment:'Cash on delivery (simulation)'})
  useEffect(()=>{let active=true;fetchProducts().then(data=>{if(active){setProducts(data);setLoadError('')}}).catch(error=>{if(active)setLoadError(error.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);useEffect(()=>localStorage.setItem('ha-cart',JSON.stringify(cart)),[cart])
@@ -16,9 +16,43 @@ export default function App() {
  const count=cart.reduce((n,i)=>n+i.quantity,0),subtotal=cart.reduce((n,i)=>{const p=products.find(x=>x.id===i.productId);return n+(p?p.price*i.quantity:0)},0)
  function add(id){const p=products.find(x=>x.id===id);if(!p||p.stock<1)return;setCart(old=>{const f=old.find(x=>x.productId===id);return f?old.map(x=>x.productId===id?{...x,quantity:Math.min(x.quantity+1,p.stock)}:x):[...old,{productId:id,quantity:1}]});setCartOpen(true)}
  function changeQty(id,d){const p=products.find(x=>x.id===id);setCart(old=>old.map(x=>x.productId===id?{...x,quantity:Math.max(0,Math.min(p?.stock??0,x.quantity+d))}:x).filter(x=>x.quantity>0))}
- function placeOrder(e){e.preventDefault();if(cart.some(i=>{const p=products.find(x=>x.id===i.productId);return !p||i.quantity>p.stock})){alert('Cart quantities are no longer available.');return}
- const order={number:`HA-${Date.now().toString().slice(-8)}`,customer:form,items:cart.map(i=>({...i,product:products.find(p=>p.id===i.productId)})),total:subtotal}
- setProducts(old=>old.map(p=>{const i=cart.find(x=>x.productId===p.id);return i?{...p,stock:p.stock-i.quantity}:p}));setCart([]);setCheckoutOpen(false);setConfirmation(order);setForm({name:'',email:'',phone:'',address:'',payment:'Cash on delivery (simulation)'})}
+ async function placeOrder(e){
+  e.preventDefault();
+  setCheckoutError('');
+  setSubmitting(true);
+  try {
+   const response=await fetch(`${(import.meta.env.VITE_API_BASE_URL||'http://localhost:8080').replace(/\\/$/,'')}/api/orders`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({
+     customerName:form.name,
+     customerEmail:form.email,
+     customerPhone:form.phone,
+     deliveryAddress:form.address,
+     paymentMethod:form.payment,
+     items:cart.map(item=>({productId:item.productId,quantity:item.quantity}))
+    })
+   });
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok) throw new Error(data.message||`Checkout failed (HTTP ${response.status}).`);
+   const order={
+    number:data.orderReference,
+    customer:form,
+    items:data.items.map(item=>({productId:item.productId,quantity:item.quantity,product:{name:item.productName,price:Number(item.unitPrice)}})),
+    total:Number(data.total)
+   };
+   setProducts(await fetchProducts());
+   setCart([]);
+   setCheckoutOpen(false);
+   setConfirmation(order);
+   setForm({name:'',email:'',phone:'',address:'',payment:'Cash on delivery (simulation)'});
+  } catch(error) {
+   setCheckoutError(error.message||'Unable to place order. Try again.');
+   try { setProducts(await fetchProducts()); } catch {}
+  } finally {
+   setSubmitting(false);
+  }
+ }
  return <div className="app-shell">
  <div className="topline">A better home starts here <span>•</span> Shop appliances with confidence</div>
  <header className="header"><a className="brand" href="#"><span className="brand-mark">HA</span><span className="brand-name">HOME &<br/>APPLIANCES</span></a>
@@ -31,7 +65,7 @@ export default function App() {
  <section className="why-section" id="why-ha"><div><span className="section-kicker">THE HA DIFFERENCE</span><h2>Shopping for home,<br/>without the hassle.</h2></div><div className="why-grid"><div><ShieldCheck/><b>Clear product details</b><p>Know what you are buying before it reaches your cart.</p></div><div><PackageCheck/><b>Visible availability</b><p>See available quantities and avoid unavailable stock.</p></div><div><Truck/><b>Simple order process</b><p>A straightforward checkout from start to finish.</p></div></div></section></main>
  <footer><a className="brand footer-brand" href="#"><span className="brand-mark">HA</span><span className="brand-name">HOME &<br/>APPLIANCES</span></a><span>© 2027 HA Home & Appliances. Demonstration store.</span><span>Prices in South African rand (ZAR)</span></footer>
  {cartOpen&&<div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&setCartOpen(false)}><aside className="drawer"><div className="drawer-head"><h2>Shopping cart ({count})</h2><button className="icon-button" onClick={()=>setCartOpen(false)}><X/></button></div>{cart.length?<><div className="cart-lines">{cart.map(i=>{const p=products.find(x=>x.id===i.productId);if(!p)return null;return <div className="cart-line" key={p.id}><img src={p.image} alt=""/><div className="cart-line-info"><b>{p.name}</b><strong>{money(p.price)}</strong><div className="qty"><button onClick={()=>changeQty(p.id,-1)}><Minus size={13}/></button><span>{i.quantity}</span><button disabled={i.quantity>=p.stock} onClick={()=>changeQty(p.id,1)}><Plus size={13}/></button><button className="remove" onClick={()=>setCart(old=>old.filter(x=>x.productId!==p.id))}><Trash2 size={14}/></button></div></div></div>})}</div><div className="cart-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><small>Delivery charges, if applicable, are not included.</small><button className="primary-button full" onClick={()=>{setCartOpen(false);setCheckoutOpen(true)}}>Proceed to checkout <ArrowRight size={17}/></button></div></>:<div className="cart-empty"><ShoppingBag/><h3>Your cart is empty</h3><button className="primary-button" onClick={()=>setCartOpen(false)}>Continue shopping</button></div>}</aside></div>}
- {checkoutOpen&&<div className="overlay"><section className="modal"><div className="drawer-head"><h2>Checkout</h2><button className="icon-button" onClick={()=>setCheckoutOpen(false)}><X/></button></div><div className="checkout-total"><span>Order total</span><b>{money(subtotal)}</b></div><form onSubmit={placeOrder} className="checkout-form"><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><div className="form-row"><label>Email<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Contact number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label></div><label>Delivery address<textarea required rows="3" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label><label>Payment method<select value={form.payment} onChange={e=>setForm({...form,payment:e.target.value})}><option>Cash on delivery (simulation)</option><option>Card payment (simulation)</option><option>Instant EFT (simulation)</option></select></label><p className="simulation-note">Checkout simulation. No payment will be collected.</p><button className="primary-button full" type="submit">Place demonstration order <ArrowRight size={17}/></button></form></section></div>}
- {confirmation&&<div className="overlay"><section className="modal confirmation"><div className="success-icon"><CheckCircle2 size={34}/></div><span className="section-kicker">ORDER CONFIRMED</span><h2>Thank you, {confirmation.customer.name.split(' ')[0]}.</h2><p>Your demonstration order has been placed.</p><div className="order-reference"><span>ORDER REFERENCE</span><b>{confirmation.number}</b></div><div className="order-items">{confirmation.items.map(i=><div key={i.productId}><span>{i.product.name} × {i.quantity}</span><b>{money(i.product.price*i.quantity)}</b></div>)}</div><div className="confirmation-total"><span>Total</span><b>{money(confirmation.total)}</b></div><p className="simulation-note">Payment was not processed. Demo inventory has been updated.</p><button className="primary-button full" onClick={()=>setConfirmation(null)}>Continue shopping</button></section></div>}
+ {checkoutOpen&&<div className="overlay"><section className="modal"><div className="drawer-head"><h2>Checkout</h2><button className="icon-button" onClick={()=>setCheckoutOpen(false)}><X/></button></div><div className="checkout-total"><span>Order total</span><b>{money(subtotal)}</b></div><form onSubmit={placeOrder} className="checkout-form"><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><div className="form-row"><label>Email<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Contact number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label></div><label>Delivery address<textarea required rows="3" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label><label>Payment method<select value={form.payment} onChange={e=>setForm({...form,payment:e.target.value})}><option>Cash on delivery (simulation)</option><option>Card payment (simulation)</option><option>Instant EFT (simulation)</option></select></label><p className="simulation-note">Demo payment selection only. No payment will be collected.</p>{checkoutError&&<p className="checkout-error" role="alert">{checkoutError}</p>}<button className="primary-button full" type="submit" disabled={submitting}>{submitting?'Submitting order…':'Place order'} <ArrowRight size={17}/></button></form></section></div>}
+ {confirmation&&<div className="overlay"><section className="modal confirmation"><div className="success-icon"><CheckCircle2 size={34}/></div><span className="section-kicker">ORDER CONFIRMED</span><h2>Thank you, {confirmation.customer.name.split(' ')[0]}.</h2><p>Your demonstration order has been placed.</p><div className="order-reference"><span>ORDER REFERENCE</span><b>{confirmation.number}</b></div><div className="order-items">{confirmation.items.map(i=><div key={i.productId}><span>{i.product.name} × {i.quantity}</span><b>{money(i.product.price*i.quantity)}</b></div>)}</div><div className="confirmation-total"><span>Total</span><b>{money(confirmation.total)}</b></div><p className="simulation-note">Payment was not processed. Inventory was deducted by the server.</p><button className="primary-button full" onClick={()=>setConfirmation(null)}>Continue shopping</button></section></div>}
  </div>
 }
