@@ -43,6 +43,7 @@ public class CustomerOrder {
         this.paymentMethod = request.paymentMethod().trim();
         this.status = "PLACED";
         this.total = total;
+        this.createdAt = OffsetDateTime.now();
     }
 
     public void addItem(OrderItem item) {
