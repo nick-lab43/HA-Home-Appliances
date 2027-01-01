@@ -21,7 +21,7 @@ export default function App() {
   setCheckoutError('');
   setSubmitting(true);
   try {
-   const response=await fetch(`${(import.meta.env.VITE_API_BASE_URL||'http://localhost:8080').replace(/\\/$/,'')}/api/orders`,{
+   const response=await fetch(`${(import.meta.env.VITE_API_BASE_URL||'http://localhost:8080').replace(/[/]$/,'')}/api/orders`,{
     method:'POST',
     headers:{'Content-Type':'application/json',Accept:'application/json'},
     body:JSON.stringify({
