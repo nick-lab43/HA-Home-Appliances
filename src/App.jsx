@@ -41,7 +41,7 @@ export default function App() {
     items:data.items.map(item=>({productId:item.productId,quantity:item.quantity,product:{name:item.productName,price:Number(item.unitPrice)}})),
     total:Number(data.total)
    };
-   setProducts(await fetchProducts());
+   try { setProducts(await fetchProducts()); } catch {}
    setCart([]);
    setCheckoutOpen(false);
    setConfirmation(order);
