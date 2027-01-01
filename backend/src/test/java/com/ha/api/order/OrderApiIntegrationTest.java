@@ -42,7 +42,7 @@ class OrderApiIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody().get("orderReference").toString()).startsWith("HA-");
-        assertThat(response.getBody().get("total")).isEqualTo(15998.00);
+        assertThat(((Number) response.getBody().get("total")).doubleValue()).isEqualTo(15998.00);
         assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(6);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_items", Integer.class)).isEqualTo(1);
