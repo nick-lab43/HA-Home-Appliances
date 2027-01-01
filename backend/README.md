@@ -2,6 +2,12 @@
 
 Spring Boot REST API backed by PostgreSQL. Java 21 or newer and Docker are required.
 
+## Configuration
+
+Copy `.env.example` into your deployment environment and configure the database, frontend origin, and administrator credentials. `ADMIN_USERNAME` and `ADMIN_PASSWORD` are required; the API intentionally refuses to start without them. Use a unique, long password and HTTPS in production. Never commit real credentials.
+
+The current MVP uses Spring Security HTTP Basic authentication with a BCrypt-encoded, environment-configured administrator account. It is a single administrator account held in application memory, not a multi-user account management system.
+
 ## Start PostgreSQL
 
 From the `backend` directory:
@@ -24,7 +30,7 @@ If Maven Wrapper is not present, use `mvn spring-boot:run`.
 
 Flyway migration V1 creates and seeds the product catalogue. Migration V2 creates persistent customer orders and order items.
 
-## Endpoints
+## Public endpoints
 
 - `GET /actuator/health`
 - `GET /api/products`
@@ -32,9 +38,17 @@ Flyway migration V1 creates and seeds the product catalogue. Migration V2 create
 - `GET /api/products/{id}`
 - `GET /api/categories`
 - `POST /api/orders` — create an order and deduct stock transactionally
-- `POST /api/orders/{reference}/cancel` — cancel a placed order and restore its stock transactionally
 
-API runs at `http://localhost:8080`. The Vite frontend at `http://localhost:5173` is allowed by default.
+## Administrator endpoints
+
+All administrator endpoints require HTTP Basic credentials configured through `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
+
+- `GET /api/admin/me` — validate credentials and return the administrator identity.
+- `GET /api/admin/dashboard` — order counts, placed order value, product count and low-stock count.
+- `GET /api/admin/orders` — recent orders and customer/order details.
+- `POST /api/orders/{reference}/cancel` — cancel a placed order and restore its stock transactionally.
+
+The React administrator portal is available at `/admin`. It uses the configured API base URL and keeps its Basic credential only in session storage for the current browser tab. Deploy the frontend and API over HTTPS.
 
 ## Order rules
 
@@ -42,4 +56,4 @@ Checkout accepts customer details and product IDs/quantities. The backend ignore
 
 Cancellation locks the order and each affected product, changes the order status from `PLACED` to `CANCELLED`, and restores each purchased quantity in the same transaction. Only placed orders can be cancelled, so repeated cancellation cannot restore stock twice. Unknown references return HTTP 404.
 
-Payment is still simulated. Administrative order management and authentication are not implemented yet.
+Payment is still simulated. Product creation/editing and multi-user administrator management are not implemented yet.
