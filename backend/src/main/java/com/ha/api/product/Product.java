@@ -53,4 +53,11 @@ public class Product {
         }
         stock -= quantity;
     }
+
+    public void restoreStock(int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Invalid stock restoration.");
+        }
+        stock += quantity;
+    }
 }

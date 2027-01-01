@@ -8,7 +8,6 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +33,12 @@ class OrderApiIntegrationTest {
                 "paymentMethod", "Cash on delivery (simulation)",
                 "items", List.of(Map.of("productId", 1, "quantity", quantity))
         );
+    }
+
+    private String placeOrder(int quantity) {
+        ResponseEntity<Map> response = http.postForEntity("/api/orders", request(quantity), Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return response.getBody().get("orderReference").toString();
     }
 
     @Test
@@ -73,5 +78,41 @@ class OrderApiIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(8);
+    }
+
+    @Test
+    void cancellationRestoresStockAndChangesOrderStatus() {
+        String reference = placeOrder(3);
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(5);
+
+        ResponseEntity<Map> response = http.postForEntity(
+                "/api/orders/" + reference + "/cancel", null, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("status")).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT status FROM customer_orders WHERE order_reference = ?",
+                String.class, reference)).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void repeatedCancellationDoesNotRestoreStockTwice() {
+        String reference = placeOrder(3);
+        ResponseEntity<Map> first = http.postForEntity(
+                "/api/orders/" + reference + "/cancel", null, Map.class);
+        ResponseEntity<Map> second = http.postForEntity(
+                "/api/orders/" + reference + "/cancel", null, Map.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT stock FROM products WHERE id = 1", Integer.class)).isEqualTo(8);
+    }
+
+    @Test
+    void cancellationReturnsNotFoundForUnknownOrder() {
+        ResponseEntity<Map> response = http.postForEntity(
+                "/api/orders/HA-DOESNOTEXIST/cancel", null, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

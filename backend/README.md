@@ -32,9 +32,14 @@ Flyway migration V1 creates and seeds the product catalogue. Migration V2 create
 - `GET /api/products/{id}`
 - `GET /api/categories`
 - `POST /api/orders` — create an order and deduct stock transactionally
+- `POST /api/orders/{reference}/cancel` — cancel a placed order and restore its stock transactionally
 
 API runs at `http://localhost:8080`. The Vite frontend at `http://localhost:5173` is allowed by default.
 
-## Current scope
+## Order rules
 
-Checkout accepts customer details and product IDs/quantities. The backend ignores browser-supplied prices, reads current prices from PostgreSQL, locks product rows, checks availability and persists the order with item price snapshots. If any item is unavailable, the transaction rolls back and stock is unchanged. Payment is still simulated; cancellation/restocking and admin order management are not implemented.
+Checkout accepts customer details and product IDs/quantities. The backend ignores browser-supplied prices, reads current prices from PostgreSQL, locks product rows, checks availability and persists the order with item price snapshots. If any item is unavailable, the transaction rolls back and stock is unchanged.
+
+Cancellation locks the order and each affected product, changes the order status from `PLACED` to `CANCELLED`, and restores each purchased quantity in the same transaction. Only placed orders can be cancelled, so repeated cancellation cannot restore stock twice. Unknown references return HTTP 404.
+
+Payment is still simulated. Administrative order management and authentication are not implemented yet.
