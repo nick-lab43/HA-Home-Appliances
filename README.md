@@ -15,14 +15,7 @@ The current React storefront includes:
 - Visible per-product stock quantities.
 - Cart quantity controls and stock limits.
 - Simulated checkout with order reference and confirmation.
-- Browser localStorage persistence for the demonstration.
-
-Run it from the repository root:
-
-```bash
-npm install
-npm run dev
-```
+- Browser localStorage persistence for the demonstration cart.
 
 ## Backend
 
@@ -36,7 +29,7 @@ See [backend/README.md](backend/README.md) for setup and API details.
 
 ## Important implementation boundary
 
-The storefront still uses browser localStorage for its product and order state. The backend catalogue is the new source of truth being introduced, but the frontend has not yet been connected to it. Checkout, server-side stock validation, transactional inventory deduction, persistent orders and admin authentication remain future implementation work. Do not treat the current demonstration checkout as production-ready.
+The storefront now loads its product catalogue from `GET /api/products` through `src/api/products.js`. Set `VITE_API_BASE_URL` to the deployed backend origin when building the frontend; the default is `http://localhost:8080` for development. The cart remains in browser localStorage, while checkout still updates stock only in the current browser session. Checkout, server-side stock validation, transactional inventory deduction, persistent orders and admin authentication remain future implementation work. Do not treat the current demonstration checkout as production-ready.
 
 ## Technology
 
