@@ -22,7 +22,7 @@ From the `backend` directory:
 
 If Maven Wrapper is not present, use `mvn spring-boot:run`.
 
-The first startup runs Flyway migration V1 and inserts eight demonstration products.
+Flyway migration V1 creates and seeds the product catalogue. Migration V2 creates persistent customer orders and order items.
 
 ## Endpoints
 
@@ -31,9 +31,10 @@ The first startup runs Flyway migration V1 and inserts eight demonstration produ
 - `GET /api/products?category=Refrigerators`
 - `GET /api/products/{id}`
 - `GET /api/categories`
+- `POST /api/orders` — create an order and deduct stock transactionally
 
 API runs at `http://localhost:8080`. The Vite frontend at `http://localhost:5173` is allowed by default.
 
 ## Current scope
 
-This phase provides product catalogue reads. Admin product management, customer/order persistence and transactional checkout are not implemented yet. Checkout must validate price and stock on the server and deduct stock in a database transaction before it can replace the frontend demo checkout.
+Checkout accepts customer details and product IDs/quantities. The backend ignores browser-supplied prices, reads current prices from PostgreSQL, locks product rows, checks availability and persists the order with item price snapshots. If any item is unavailable, the transaction rolls back and stock is unchanged. Payment is still simulated; cancellation/restocking and admin order management are not implemented.
