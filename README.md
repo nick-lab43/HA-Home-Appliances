@@ -1,37 +1,46 @@
 # HA — Home & Appliances
 
-Initial customer storefront implementation for the HA ecommerce demonstration.
+HA is a demonstration ecommerce storefront for home appliances, built with React and Vite, with a Spring Boot and PostgreSQL API.
 
-## Current scope
-- Responsive React + Vite storefront
-- Product catalogue with category filtering and search
-- Visible per-product stock quantities
-- Cart quantity controls and stock limits
-- Simulated checkout (no payment gateway)
-- Order reference and confirmation summary
-- Inventory deduction after simulated order placement
-- Browser localStorage persistence for demo data
+## Repository structure
 
-## Run locally
-Requirements: Node.js 20+
+- `src/` — React customer storefront.
+- `backend/` — Spring Boot REST API, PostgreSQL setup and Flyway database migrations.
+- `.github/workflows/` — automated frontend and backend build checks.
+
+## Frontend
+
+The current React storefront includes:
+- Product catalogue with category filtering and search.
+- Visible per-product stock quantities.
+- Cart quantity controls and stock limits.
+- Simulated checkout with order reference and confirmation.
+- Browser localStorage persistence for the demonstration.
+
+Run it from the repository root:
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Build
-```bash
-npm run build
-npm run preview
-```
+## Backend
 
-## Demo notes
-This first slice uses browser localStorage and seeded demonstration products. It is not yet connected to Spring Boot or PostgreSQL. Stock validation is currently client-side and must be moved to transactional backend services before production use. Product images are remote demonstration assets and should be reviewed/replaced with licensed, verified catalogue imagery before commercial launch.
+The Spring Boot API currently provides:
+- PostgreSQL connection configuration.
+- Flyway-managed product catalogue schema and eight seed products.
+- Product listing, category filtering, product detail and category endpoints.
+- CORS configuration for the local Vite frontend.
 
-## Next implementation phase
-1. Create Spring Boot API and PostgreSQL schema.
-2. Add products, categories, inventory movements, customers, orders and order items.
-3. Implement transactional checkout with server-side price and stock validation.
-4. Replace localStorage product/cart persistence with API integration.
-5. Add protected administration for product and stock management.
+See [backend/README.md](backend/README.md) for setup and API details.
+
+## Important implementation boundary
+
+The storefront still uses browser localStorage for its product and order state. The backend catalogue is the new source of truth being introduced, but the frontend has not yet been connected to it. Checkout, server-side stock validation, transactional inventory deduction, persistent orders and admin authentication remain future implementation work. Do not treat the current demonstration checkout as production-ready.
+
+## Technology
+
+- React 18, Vite 6, Tailwind CSS
+- Java 21, Spring Boot 3.5
+- PostgreSQL 16, Spring Data JPA, Flyway
+- South African rand (ZAR)
