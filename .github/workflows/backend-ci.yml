@@ -15,6 +15,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ha_home_appliances
+          POSTGRES_USER: ha_user
+          POSTGRES_PASSWORD: ha_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ha_user -d ha_home_appliances"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/ha_home_appliances
+      DB_USERNAME: ha_user
+      DB_PASSWORD: ha_password
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -24,5 +42,5 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Test backend
-        run: mvn -B -f backend/pom.xml test
+      - name: Run unit and PostgreSQL integration tests
+        run: mvn -B -f backend/pom.xml verify
