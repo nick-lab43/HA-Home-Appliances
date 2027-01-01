@@ -23,13 +23,16 @@ The Spring Boot API currently provides:
 - PostgreSQL connection configuration.
 - Flyway-managed product catalogue schema and eight seed products.
 - Product listing, category filtering, product detail and category endpoints.
+- Order creation with server-calculated prices and totals.
+- Transactional stock deduction with row-level product locks.
+- Persistent order and order-item records.
 - CORS configuration for the local Vite frontend.
 
 See [backend/README.md](backend/README.md) for setup and API details.
 
 ## Important implementation boundary
 
-The storefront now loads its product catalogue from `GET /api/products` through `src/api/products.js`. Set `VITE_API_BASE_URL` to the deployed backend origin when building the frontend; the default is `http://localhost:8080` for development. The cart remains in browser localStorage, while checkout still updates stock only in the current browser session. Checkout, server-side stock validation, transactional inventory deduction, persistent orders and admin authentication remain future implementation work. Do not treat the current demonstration checkout as production-ready.
+The storefront now loads its product catalogue from `GET /api/products` through `src/api/products.js`. Set `VITE_API_BASE_URL` to the deployed backend origin when building the frontend; the default is `http://localhost:8080` for development. The cart remains in browser localStorage. Checkout now posts to `POST /api/orders`; the backend calculates prices, validates stock, locks product rows, deducts inventory and persists the order and item snapshots in one database transaction. Payment options remain simulations; no payment provider is connected. Order cancellation/restocking, admin order views and admin authentication are not implemented yet.
 
 ## Technology
 
